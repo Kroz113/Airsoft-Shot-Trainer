@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Airsoft Shot Timer Dual</title>
+    <style>
+        /* --- ESTILOS GENERALES --- */
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            background-color: #121212;
+            color: white;
+            transition: background-color 0.1s ease;
+        }
+
+        /* --- PANEL DE CONFIGURACIÓN --- */
+        #panel-configuracion {
+            background-color: #1e1e1e;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto; /* Permitir scroll si es móvil pequeño */
+            transition: transform 0.3s ease;
+        }
+
+        #panel-configuracion.oculto {
+            transform: translateY(-100%);
+        }
+
+        /* TABS DE MODO */
+        .mode-selector {
+            display: flex;
+            width: 100%;
+            background: #000;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 20px 10px;
+            background: #111;
+            color: #777;
+            border: none;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-bottom: 4px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .mode-btn.active {
+            background: #222;
+            color: white;
+            border-bottom: 4px solid #ff9800;
+        }
+
+        .mode-icon {
+            display: block;
+            font-size: 1.5em;
+            margin-bottom: 5px;
+        }
+
+        /* CONFIGURACIÓN */
+        .config-container {
+            padding: 20px;
+            width: 100%;
+            max-width: 400px;
+            box-sizing: border-box;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .section-title {
+            color: #ff9800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.2em;
+        }
+
+        .grid-config {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            background: #333;
+            padding: 10px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-size: 0.85em;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 1.5em;
+            text-align: center;
+            width: 100%;
+            font-weight: bold;
+        }
+        
+        input:focus { outline: none; border-bottom: 2px solid #ff9800; }
+
+        /* --- BOTONES DE ACCIÓN --- */
+        .btn-main {
+            padding: 18px;
+            font-size: 1.3em;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 900;
+            text-transform: uppercase;
+            width: 100%;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+        }
+
+        .btn-main:active { transform: scale(0.98); }
+
+        .btn-start { background-color: #ff9800; color: #000; }
+        .btn-test { background-color: #444; color: white; font-size: 1em; padding: 12px; }
+
+        /* --- PANTALLA ACTIVA --- */
+        #pantalla-visual {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            width: 100%;
+            text-align: center;
+            user-select: none;
+        }
+
+        #timer-display {
+            font-size: 25vw;
+            font-weight: 900;
+            line-height: 0.9;
+            font-variant-numeric: tabular-nums; /* Evita que los números salten */
+        }
+
+        #estado-texto {
+            font-size: 2rem;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        #subtitulo {
+            font-size: 1.2rem;
+            opacity: 0.8;
+            font-family: monospace;
+            margin-top: 20px;
+        }
+
+        #btn-detener-flotante {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0,0,0,0.6);
+            border: 2px solid white;
+            color: white;
+            padding: 15px 40px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            z-index: 5;
+            display: none;
+        }
+
+        /* --- COLORES DE ESTADO --- */
+        .bg-standby { background-color: #b71c1c !important; } /* Rojo */
+        .bg-go { background-color: #00c853 !important; } /* Verde */
+        .bg-stop { background-color: #1976d2 !important; } /* Azul */
+        
+    </style>
+</head>
+<body>
+
+    <!-- Panel de Configuración -->
+    <div id="panel-configuracion">
+        <!-- Selector de Modo -->
+        <div class="mode-selector">
+            <button class="mode-btn active" onclick="cambiarModo('reaccion')" id="tab-reaccion">
+                <span class="mode-icon">⚡</span>
+                Reacción (1 Tiro)
+            </button>
+            <button class="mode-btn" onclick="cambiarModo('recorrido')" id="tab-recorrido">
+                <span class="mode-icon">🏃</span>
+                Recorrido (5 Tiros)
+            </button>
+        </div>
+
+        <div class="config-container">
+            <h3 class="section-title" id="titulo-modo">Configuración Reacción</h3>
+
+            <div class="grid-config">
+                <div class="input-group">
+                    <label>Repeticiones</label>
+                    <input type="number" id="input-repeticiones" value="5" min="1">
+                </div>
+                <div class="input-group">
+                    <label id="label-tiempo">Tiempo Límite (s)</label>
+                    <input type="number" id="input-tiempo" value="1.5" step="0.1">
+                </div>
+                <div class="input-group">
+                    <label>Delay Mín (s)</label>
+                    <input type="number" id="input-min-delay" value="2.5" step="0.5">
+                </div>
+                <div class="input-group">
+                    <label>Delay Máx (s)</label>
+                    <input type="number" id="input-max-delay" value="4.0" step="0.5">
+                </div>
+            </div>
+
+            <button class="btn-main btn-start" onclick="iniciarEntrenamiento()">INICIAR</button>
+            <button class="btn-main btn-test" onclick="probarAudio()">🔊 Probar Buzzer</button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Entrenamiento -->
+    <div id="pantalla-visual">
+        <div id="estado-texto">READY</div>
+        <div id="timer-display">0.00</div>
+        <div id="subtitulo">Selecciona modo para empezar</div>
+    </div>
+
+    <button id="btn-detener-flotante" onclick="detenerEntrenamiento()">DETENER</button>
+
+    <script>
+        // --- ESTADO GLOBAL ---
+        let modoActual = 'reaccion'; // 'reaccion' o 'recorrido'
+        let ejecutando = false;
+        let audioContext = null;
+        let timeoutId = null;
+        let intervalId = null; // Para el cronómetro visual
+
+        // --- GESTIÓN DE MODOS ---
+        function cambiarModo(modo) {
+            modoActual = modo;
+            
+            // Actualizar Tabs
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`tab-${modo}`).classList.add('active');
+
+            // Actualizar Valores por Defecto según el modo
+            const titulo = document.getElementById('titulo-modo');
+            const inputReps = document.getElementById('input-repeticiones');
+            const inputTiempo = document.getElementById('input-tiempo');
+            const labelTiempo = document.getElementById('label-tiempo');
+
+            if (modo === 'reaccion') {
+                titulo.innerText = "Modo: Snap Shot";
+                labelTiempo.innerText = "Par Time (Rápido)";
+                inputReps.value = 5;
+                inputTiempo.value = 1.5; // Tiempo corto para desenfundar
+            } else {
+                titulo.innerText = "Modo: Recorrido";
+                labelTiempo.innerText = "Tiempo Recorrido (s)";
+                inputReps.value = 1; // Generalmente se hace 1 recorrido a la vez
+                inputTiempo.value = 15.0; // Tiempo largo para moverse y disparar 5 veces
+            }
+        }
+
+        // --- MOTOR DE AUDIO ---
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        function beep(tipo) {
+            initAudio();
+            const osc = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            const ahora = audioContext.currentTime;
+
+            if (tipo === 'start') {
+                // BUZZER AGRESIVO (Onda cuadrada 3000Hz)
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(3000, ahora);
+                
+                // Golpe fuerte
+                gainNode.gain.setValueAtTime(0.01, ahora);
+                gainNode.gain.linearRampToValueAtTime(1.0, ahora + 0.01);
+                gainNode.gain.setValueAtTime(1.0, ahora + 0.35);
+                gainNode.gain.linearRampToValueAtTime(0.01, ahora + 0.4);
+
+                osc.start(ahora);
+                osc.stop(ahora + 0.4);
+            } else if (tipo === 'end') {
+                // PITIDO DE FIN DE TIEMPO (Más grave)
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(800, ahora);
+                osc.frequency.linearRampToValueAtTime(400, ahora + 0.5);
+                
+                gainNode.gain.setValueAtTime(1, ahora);
+                gainNode.gain.linearRampToValueAtTime(0, ahora + 0.5);
+                
+                osc.start(ahora);
+                osc.stop(ahora + 0.5);
+            }
+        }
+
+        function probarAudio() {
+            beep('start');
+        }
+
+        // --- UTILIDADES DE TIEMPO ---
+        function esperar(ms) {
+            return new Promise(resolve => {
+                timeoutId = setTimeout(resolve, ms);
+            });
+        }
+
+        function actualizarVisualTimer(duracionSegundos) {
+            const display = document.getElementById('timer-display');
+            const startTime = Date.now();
+            const endTime = startTime + (duracionSegundos * 1000);
+
+            // Limpiar intervalo anterior si existe
+            if (intervalId) clearInterval(intervalId);
+
+            intervalId = setInterval(() => {
+                const now = Date.now();
+                const restante = endTime - now;
+
+                if (restante <= 0) {
+                    clearInterval(intervalId);
+                    display.innerText = "0.00";
+                } else {
+                    display.innerText = (restante / 1000).toFixed(2);
+                }
+            }, 30); // Actualizar cada 30ms
+        }
+
+        // --- LÓGICA PRINCIPAL ---
+        async function iniciarEntrenamiento() {
+            // Leer configuración
+            const reps = parseInt(document.getElementById('input-repeticiones').value);
+            const parTime = parseFloat(document.getElementById('input-tiempo').value); // Segundos
+            const minDelay = parseFloat(document.getElementById('input-min-delay').value) * 1000;
+            const maxDelay = parseFloat(document.getElementById('input-max-delay').value) * 1000;
+
+            if (minDelay >= maxDelay) return alert("Delay Min debe ser menor que Max");
+
+            // Preparar UI
+            ejecutando = true;
+            initAudio();
+            document.getElementById('panel-configuracion').classList.add('oculto');
+            document.getElementById('btn-detener-flotante').style.display = 'block';
+            
+            const body = document.body;
+            const estadoTxt = document.getElementById('estado-texto');
+            const timerDisplay = document.getElementById('timer-display');
+            const sub = document.getElementById('subtitulo');
+
+            for (let i = 1; i <= reps; i++) {
+                if (!ejecutando) break;
+
+                // 1. STANDBY
+                body.className = 'bg-standby';
+                estadoTxt.innerText = "STANDBY...";
+                timerDisplay.innerText = "--.--";
+                sub.innerText = modoActual === 'reaccion' ? `Serie ${i}/${reps}` : "Prepárate para moverte";
+
+                // Espera aleatoria
+                const delay = Math.floor(Math.random() * (maxDelay - minDelay + 1) + minDelay);
+                await esperar(delay);
+
+                if (!ejecutando) break;
+
+                // 2. GO! (Acción)
+                beep('start');
+                body.className = 'bg-go';
+                estadoTxt.innerText = "GO!";
+                
+                if (modoActual === 'recorrido') {
+                    sub.innerText = "¡MUÉVETE Y DISPARA!";
+                } else {
+                    sub.innerText = "¡FUEGO!";
+                }
+
+                // Iniciar cuenta regresiva visual
+                actualizarVisualTimer(parTime);
+
+                // Esperar el tiempo límite (Par Time)
+                await esperar(parTime * 1000);
+
+                if (!ejecutando) break;
+
+                // 3. TIEMPO TERMINADO
+                // Solo sonar beep final si es modo recorrido (límite estricto) o si el usuario quiere saber si falló el par time en reacción
+                beep('end'); 
+                
+                body.className = 'bg-stop';
+                estadoTxt.innerText = "STOP";
+                timerDisplay.innerText = "0.00";
+                sub.innerText = "Alto el fuego";
+
+                if (intervalId) clearInterval(intervalId);
+
+                // Pausa entre repeticiones
+                if (i < reps) {
+                    await esperar(3000); // 3 seg para respirar y resetear
+                } else {
+                    await esperar(1000); // Pequeña pausa antes de terminar
+                }
+            }
+
+            detenerEntrenamiento(true);
+        }
+
+        function detenerEntrenamiento(finalizado = false) {
+            ejecutando = false;
+            if (timeoutId) clearTimeout(timeoutId);
+            if (intervalId) clearInterval(intervalId);
+            
+            document.body.className = ''; // Reset fondo
+            document.getElementById('panel-configuracion').classList.remove('oculto');
+            document.getElementById('btn-detener-flotante').style.display = 'none';
+
+            const display = document.getElementById('timer-display');
+            const estado = document.getElementById('estado-texto');
+
+            if (finalizado) {
+                estado.innerText = "FIN";
+                display.innerText = "DONE";
+            } else {
+                estado.innerText = "READY";
+                display.innerText = "0.00";
+            }
+        }
+    </script>
+</body>
+</html>
+
+
